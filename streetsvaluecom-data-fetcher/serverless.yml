@@ -1,0 +1,50 @@
+org: fazak
+
+service: ${self:custom.appName}
+
+package:
+  exclude:
+    - "**"
+  include:
+    - handler.py
+
+provider:
+  name: aws
+  runtime: python3.12
+  region: ap-southeast-1
+  stackName: ${self:custom.appName}
+  iam:
+    role:
+      mode: perFunction
+  deploymentBucket:
+    name: fattah-apsoutheast1
+
+functions:
+  fetch:
+    name: ${self:custom.appName}-fetch
+    handler: handler.run_fetch
+
+    memorySize: 512
+
+    timeout: 140
+
+    events:
+      - schedule:
+          rate: cron(0 4 ? * MON *)
+          name: ${self:functions.fetch.name}-weekly-cron
+
+    layers:
+      - arn:aws:lambda:ap-southeast-1:336392948345:layer:AWSSDKPandas-Python312:22
+
+    iam:
+      role:
+        name: AWSLambda-${self:functions.fetch.name}-Role
+        statements:
+          - Effect: Allow
+            Action:
+              - s3:PutObject
+            Resource:
+              - arn:aws:s3:::fattah-data/raw/streetsvaluecom/*
+
+custom:
+  appName: streetsvaluecom-data-fetcher
